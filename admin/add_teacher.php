@@ -1,0 +1,95 @@
+<?php
+session_start();
+include '../db_config.php';
+
+if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
+    header("Location: ../login.php");
+    exit();
+}
+
+$errorMessage = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $name = $_POST['name'] ?? '';
+    $nip = $_POST['nip'] ?? '';
+    $email = $_POST['email'] ?? '';
+    $password = $_POST['password'] ?? '';
+
+    if (empty($name) || empty($nip) || empty($password)) {
+        $errorMessage = "Nama, NIP, dan Password wajib diisi.";
+    } else {
+        try {
+            $stmt = $pdo->prepare("SELECT id FROM teachers WHERE nip = :nip");
+            $stmt->bindParam(':nip', $nip);
+            $stmt->execute();
+            if ($stmt->fetch()) {
+                $errorMessage = "NIP sudah terdaftar.";
+            } else {
+                $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+                $stmt = $pdo->prepare("INSERT INTO teachers (name, nip, email, password) VALUES (:name, :nip, :email, :password)");
+                $stmt->execute([':name' => $name, ':nip' => $nip, ':email' => $email, ':password' => $hashedPassword]);
+
+                $_SESSION['flash_message'] = "Guru baru bernama '$name' berhasil ditambahkan.";
+                header("Location: manage_teachers.php");
+                exit();
+            }
+        } catch (PDOException $e) {
+            error_log("Admin Add Teacher Error: " . $e->getMessage());
+            $errorMessage = "Gagal menambahkan guru.";
+        }
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tambah Guru Baru - Admin Panel</title>
+    <link rel="stylesheet" href="../tailwind-components/output.css">
+</head>
+<body class="bg-gray-100">
+    <div class="flex flex-col h-screen">
+        <div class="bg-black text-white h-20 flex items-center shadow-lg"><div class="container mx-auto px-4"><h1 class="text-3xl font-bold uppercase">Admin Panel</h1></div></div>
+        <div class="flex flex-grow">
+            <div class="w-64 bg-gray-200 p-4">
+                <nav>
+                    <a href="./dashboard.php" class="flex items-center space-x-3 text-gray-800 hover:bg-gray-300 p-3 rounded-lg font-bold"><span>Dashboard</span></a>
+                    <a href="./manage_students.php" class="flex items-center space-x-3 text-gray-800 hover:bg-gray-300 p-3 rounded-lg mt-3 font-bold"><span>Kelola Siswa</span></a>
+                    <a href="./manage_teachers.php" class="flex items-center space-x-3 bg-blue-900 text-white p-3 rounded-lg mt-3 font-bold"><span>Kelola Guru</span></a>
+                </nav>
+            </div>
+            <div class="flex-grow p-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-6">Tambah Guru Baru</h1>
+                <?php if ($errorMessage): ?>
+                    <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg"><?= htmlspecialchars($errorMessage) ?></div>
+                <?php endif; ?>
+                <div class="bg-white p-8 rounded-xl shadow-md">
+                    <form action="add_teacher.php" method="POST" class="space-y-6">
+                        <div>
+                            <label for="name" class="block text-sm font-medium text-gray-700">Nama Lengkap *</label>
+                            <input type="text" name="name" required class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label for="nip" class="block text-sm font-medium text-gray-700">NIP *</label>
+                            <input type="text" name="nip" required class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label for="email" class="block text-sm font-medium text-gray-700">Email</label>
+                            <input type="email" name="email" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label for="password" class="block text-sm font-medium text-gray-700">Password Awal *</label>
+                            <input type="password" name="password" required class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg">
+                        </div>
+                        <div class="flex justify-end space-x-4">
+                            <a href="manage_teachers.php" class="bg-gray-200 text-gray-800 font-bold py-2 px-4 rounded-lg hover:bg-gray-300 transition">Batal</a>
+                            <button type="submit" class="bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600 transition">Simpan Guru</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
